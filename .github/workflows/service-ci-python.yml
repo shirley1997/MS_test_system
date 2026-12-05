@@ -233,7 +233,7 @@ jobs:
 
       # sub-RQ2 test round: run Trivy against this cell's files.
       # the switch input run_sca is turned on, so this step can be run or not run.
-      # Three scans per cell:
+      # 4 scans per cell:
       # 1. declared dep only + json     
       # 2. declared dep only + cyclonedx  
       # 3. declared dep only + spdx (json)

@@ -94,7 +94,7 @@ RUN curl -fsSL "https://www.python.org/ftp/python/${PYTHON_VERSION}/Python-${PYT
     # altinstall avoids replacing Ubuntu's default python3 command
     && make altinstall \
 
-    # Install the exact pip version (25.1.1)
+    # Install the exact pip version (26.2.1)
     # python3.12 -m pip ensures that pip belongs to this Python installation
     && /opt/python/${PYTHON_VERSION}/bin/python3.12 \
          -m pip install --no-cache-dir "pip==26.2.1" \
