@@ -1,18 +1,20 @@
-# Stand: 08.08.2026
+# Tool versions used in the thesis
+## Stand: 23.12.2026
 
 ## node.js
 - Node.js: v24.18.0
 - npm: 11.16.0
+- express: 5.2.1 (declared as `^5.2.1` in `services/nodejs/package.json`)
 
 ## python
 - Python: 3.12.4
-- pip: 25.1.1 -> 26.2.1 (changed 08.08.2026)
-  - Reason: pip 26.1 added the ability to install from an existing pylock.toml file (`pip install -r pylock.toml`), needed for variable C1c ("rebuild with existing lockfile"). pip 25.1.1 could only generate a lockfile, not read one back. pip version pinned to 26.2.1 (latest stable version) since it includes all pylock.toml fixes through the 26.2 release. Confirmed compatible with pinned Python 3.12.4 (pip 26.2.1 requires Python >=3.10).
+- pip: 26.2.1
 - requests: 2.32.5
 - build: 1.2.2
 - twine: 6.1.0 (keyring: 25.7.0, packaging: 26.2, requests: 2.32.5, requests-toolbelt: 1.0.0, urllib3: 2.7.0, id: 1.6.1)
 - flask: 3.1.1
 - python-dotenv-1.2.2
+- setuptools: >=80.7.1 (build backend `setuptools.build_meta` of the internal and attacker-controlled Python packages)
 
 ## java
 - java 25.0.3 2026-04-21 LTS
@@ -21,8 +23,11 @@
 - javac 25.0.3 (JDK compiler)
 - javalin 7.2.2
 - jackson-databind 2.21.2
+- maven-compiler-plugin 3.15.0 (Java service)
+- junit-jupiter 6.0.2 (scope is set to test) 
+- maven-surefire-plugin 3.5.0 (unit tests of the internal Java packages)
 
-(For publishing packages on maven central public regitry)
+### For publishing packages on maven central public regitry
 - Gpg4win 5.1.0
 - maven-gpg-plugin 3.2.8
 - central-publishing-maven-plugin 0.10.0
@@ -37,54 +42,50 @@
 - OS name: "windows 10", version: "10.0", arch: "amd64", family: "windows"
 
 ## Sonatype Nexus Repository
-- pull Nexus community Edition Docker image from docker hub: `sonatype/nexus3:3.93.2` ([sonatype/nexus3 from docker hub](https://hub.docker.com/r/sonatype/nexus3/))
-- Nexus anonymous access: disabled
-- Nexus access: package managers use configured credentials/tokens
-- URL: http://localhost:8081
+- Nexus community Edition Docker image: `sonatype/nexus3:3.93.2` ([sonatype/nexus3](https://hub.docker.com/r/sonatype/nexus3/))
+- Nexus anonymous access: enabled
 
-Mapping to experiment variables (Sub-RQ1)
-- A1a (group, public-first) → group-public-first repos
-- A1b (group, private-first) → *-group-private-first repos
-- A2 (hosted + separate proxy) → *-internal-hosted + *-public-proxy URLs
-- A3 (hosted-only) → *-internal-hosted only
 
 ## Git
 - git version 2.45.2.windows.1
 
 ## Docker
 Docker Desktop with WSL 2 backend
-- **Docker Desktop 4.79.0** = the Windows app / GUI.
-- **Docker Engine 29.5.3** = the actual Docker backend.
-- **Docker Compose v5.1.4** = the Compose tool.
-- Test command: `docker run hello-world` succeeded
+- **Docker Desktop 4.79.0** 
+- **Docker Engine 29.5.3** 
+- **Docker Compose v5.1.4** 
 - Docker Desktop updates disabled for the whole thesis duration
 
-### WSL
-- WSL-Version: 2.7.8.0
-- Kernelversion: 6.18.33.1-1
-- WSLg-Version: 1.0.73.2
-- MSRDC-Version: 1.2.6676
-- Direct3D-Version: 1.611.1-81528511
-- DXCore-Version: 10.0.26100.1-240331-1435.ge-release
-- Windows-Version: 10.0.19045.6466
 
 ## Github Runner
 - v2.335.1
 - (keep the current version. only manally update it in runner dockerfile if this version is deprecated)
+- v2.338.0 (update 10.10.2026: v2.335.1 is deprecated. RUNNER_VERSION and RUNNER_SHA256 changed in both runner Dockerfiles, runner images rebuilt. Used for the second and third run of the main experiment and for sub-RQ2)
 
-> Do not randomly upgrade package manager version, docker version later during the experiment, because it could change dependency resolution behavior. Keep the version fixed.
+## Runner images (Docker)
+`infrastructure/runner/Dockerfile` (sub-RQ1) and `infrastructure/runner_sca/Dockerfile` (sub-RQ2 = copy of the sub-RQ1 Dockerfile + SCA tools)
+- base image: `ubuntu:24.04`
+- Node.js 24.18.0 + npm 11.16.0
+- Python 3.12.4
+- pip==26.2.1
+- Java: `temurin-25-jdk` 
+- Maven 3.9.16
+- Git: installed with APT (version not pinned in the Dockerfile)
+- GitHub Actions runner binary: 2.338.0 
 
-## VS code Extension (not part of the experiment setup)
-**all installed**
-- Extension Pack for Java
-- Python
-- Pylance
-- ESLint
-- Prettier
-- GitHub Actions
-- YAML
-- GitLens
-- REST Client
-- Markdown All in One
-- XML
-- Docker
+
+
+## SCA tools (sub-RQ2)
+In the runner image `runner_sca`:
+- Trivy 0.75.0
+- DepGate 0.10.0
+- super-confused 1.2.0
+- snync 1.3.4 
+- lockaudit 0.1.0
+- DepCheck: no release version, pinned by commit `3c55d2905c8f1852e98e8ba96f38fbd9a3ed91b0` (BlackHatExploitation/depcheck)
+
+## CI pipelines and automation
+- maven-lockfile 5.17.3 (`io.github.chains-project:maven-lockfile:5.17.3`)
+- GitHub Actions: `actions/checkout@v7`, `actions/upload-artifact@v7`
+- GitHub REST API: `X-GitHub-Api-Version: 2026-03-10`
+
