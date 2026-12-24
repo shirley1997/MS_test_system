@@ -8074,3 +8074,17 @@ echo "depgate exit code: ${PIPESTATUS[0]}" | tee -a "$PC/npm_depgate_positive_co
 - Exit code 0 (PyPI, npm; the Maven exit code was not saved), because `compare` mode does not fail the scan when it finds a risk.
 - Conclusion: the "name is free" check of DepGate works in all three ecosystems. Together with the per-package registry answer in the CI output, a DepGate result without a warning means "the name exists on the public registry", not "the check did not run".
 - Used in thesis 5.4.2, Phase 1 (positive controls).
+
+
+
+# 24.12.2026 - npm registry-order test repeated (evidence for 6.4.2)
+Setup: new folder outside the repo (npm_order_test_2412), npm 11.16.0, Node.js 24.18.0, package.json of the Node.js service with both internal packages pinned to 1.0.0, Nexus running, separate npm cache per run (--cache).
+Command: npm install --package-lock-only
+- Order 1 (as in the experiment): registry=<Nexus npm-group-public-first> first, registry=https://registry.npmjs.org/ last
+  - npm config get registry -> https://registry.npmjs.org/
+  - result: npm error code ETARGET, "No matching version found for xueting-thesis-event-jianding@1.0.0"; debug log: GET https://registry.npmjs.org/xueting-thesis-event-jianding, no request to localhost:8081; no package-lock.json
+- Order 2: registry=https://registry.npmjs.org/ first, registry=<Nexus npm-group-public-first> last
+  - npm config get registry -> http://localhost:8081/repository/npm-group-public-first/
+  - result: success; package-lock.json: both internal packages 1.0.0, resolved http://localhost:8081/repository/npm-group-public-first/...; no URL of registry.npmjs.org
+- Conclusion: with two registry= lines and unscoped packages, npm uses only the LAST registry= line (confirms the pilot finding of 10.07).
+Files: order1_log.txt, order2_log.txt, package-lock.json (order 2), cache1/_logs (debug log of order 1)
