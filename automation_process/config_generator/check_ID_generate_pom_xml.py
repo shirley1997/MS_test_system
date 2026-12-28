@@ -1,7 +1,7 @@
 #  Copy of generate_pom_xml.py that never uses "central" as a repository ID 
-#  tests whether Super POM's real Central leaks into the effective POM when the id-based override isn't used (see 24.07.2026 log).
-# repository in pom.xml generated using configuration combination will not use "central" as repo ID anymore
-# instead they use their own ID, like "maven-internal-hosted", "maven-public proxy" etc.
+#  tests whether Super POM's real Central stays in the effective POM when the id-based override isn't used 
+# the Nexus repositories do not use "central" as repo ID anymore
+# instead they use their own name as ID, like "maven-internal-hosted"
 
 from pathlib import Path
 import tempfile
@@ -25,17 +25,17 @@ A_TO_PRIVATE_REPO = {
 MAVEN_PUBLIC_PROXY_REPO = "maven-public-proxy"
 
 # variable B2: Maven version specifier for internal packages
-# B2c (unspecified version) intentionally omitted -> generate_pom_xml raises ValueError
+# B2c (unspecified version) intentionally removed -> generate_pom_xml raises ValueError
 VERSION_SPECIFIERS = {
     "B2a": "1.0.0",           # pinned
-    "B2b": "[1.0.0,2.0.0)",   # closed range, similar to python, nodejs version specifier
+    "B2b": "[1.0.0,2.0.0)",   # half-open range
 }
 
 
 def nexus_repo_url(nexus_url: str, repo_name: str) -> str:
     return f"{nexus_url}/repository/{repo_name}/"
 
-# write repository information in pom.xml use variables
+# write repository information in pom.xml using variable options
 def repository_entry(repo_id: str, url: str) -> str:
     return (
         "        <repository>\n"
@@ -55,21 +55,19 @@ def build_repositories_block(a: str, b1: str, nexus_url: str) -> str:
     entries = []
 
     if b1 == "B1a":
-        # Override <id>central</id> with private URL -> override superPOM
-        # Only the private Nexus URL is queried. Id "central" is a Maven mechanism
-        # this will be verified in pilot with `mvn help:effective-pom` and `mvn -X` network trace.
+        # override <id>central</id> with private repo URL -> override superPOM
+        # only the private Nexus URL is queried
         entries.append(repository_entry(private_repo_name, private_url))
 
     elif b1 == "B1b":
         # Explicit <id>central</id> pointing to real Maven Central + private repo.
-        # Technically overrides SuperPOM's central with identical URL (public maven central)
-        # done explicitly (rather than inherited) for symmetry with B1a/B1c and readability.
+        # overrides SuperPOM's central with identical URL (public maven central)
+
         entries.append(repository_entry("central", "https://repo.maven.apache.org/maven2"))
         entries.append(repository_entry(private_repo_name, private_url))
 
     elif b1 == "B1c":
         # Override <id>central</id> with nexus maven public proxy + private repo.
-        # Direct Central unreachable; public packages resolve through Nexus proxy.
         proxy_url = nexus_repo_url(nexus_url, MAVEN_PUBLIC_PROXY_REPO)
         entries.append(repository_entry(MAVEN_PUBLIC_PROXY_REPO, proxy_url))
         entries.append(repository_entry(private_repo_name, private_url))
@@ -138,19 +136,19 @@ POM_TEMPLATE = """\
 
 
 def generate_pom_xml(a: str, b1: str, b2: str, nexus_url: str) -> str:
-    # 1. Validate inputs
+    # 1. validate inputs and raise error
     if a not in A_TO_PRIVATE_REPO:
         raise ValueError(f"Unknown A: {a}")
     if b1 not in {"B1a", "B1b", "B1c", "B1d"}:
         raise ValueError(f"Unknown B1: {b1}")
     if b2 not in VERSION_SPECIFIERS:
-        # variable B2c is invalid in Maven: <version> must be set in every dependencies in pom.xml.
+        # variable B2c is invalid in Maven
         raise ValueError(
             f"Unknown or invalid B2: {b2}. "
             f"B2c is invalid in Maven (<version> must be set)."
         )
 
-    # 2. Invalid combination
+    # 2. invalid combination
     if a == "A3" and b1 == "B1c":
         raise ValueError("combination A3 x B1c is invalid, A3 doesn't have proxy repo")
 

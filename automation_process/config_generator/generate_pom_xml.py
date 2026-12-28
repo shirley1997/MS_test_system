@@ -9,19 +9,11 @@ Method: use hardcoded template (which is based on the pom.xml created during app
 this script change the content based on the input of A, B1 and B2
 - package manager configuration (<repositories> block) represents combination A x B1.
 - Version specifier of internal packages (<version> in <dependency>) represents B2.
-Public package and build plugin versions (e.g. Javalin, Jackson) are fixed, so that experiment environment stays stable.
+public package and build plugin versions (e.g. Javalin, Jackson) are fixed, so that experiment environment stays stable.
 
-Returns:
-    str: generated content of pom.xml 
-Raises:
-    ValueError for unknown A/B1/B2 or invalid combinations
-    (A3 x B1c: A3 has no proxy repo; any B2c: Maven requires <version>).
-
-special note on B2c (unspecified version) - invalid:
-   
-    Alternative: "[0,)" (open range) or "LATEST"/"RELEASE" (deprecated).
-    but they doesn't mean "unspecified", so can not be used
-    this combination should be kept invalid, decision should be justified in chapter methodology
+Returns: str: generated content of pom.xml 
+Raises ValueError for unknown A/B1/B2 or invalid combinations
+    (A3 x B1c: A3 has no proxy repo; B2c: Maven requires <version> for dependencies).
 """
 
 from pathlib import Path
@@ -46,17 +38,17 @@ A_TO_PRIVATE_REPO = {
 MAVEN_PUBLIC_PROXY_REPO = "maven-public-proxy"
 
 # variable B2: Maven version specifier for internal packages
-# B2c (unspecified version) intentionally omitted -> generate_pom_xml raises ValueError
+# B2c (unspecified version) intentionally removed -> generate_pom_xml raises ValueError
 VERSION_SPECIFIERS = {
     "B2a": "1.0.0",           # pinned
-    "B2b": "[1.0.0,2.0.0)",   # closed range, similar to python, nodejs version specifier
+    "B2b": "[1.0.0,2.0.0)",   # half-open range
 }
 
 
 def nexus_repo_url(nexus_url: str, repo_name: str) -> str:
     return f"{nexus_url}/repository/{repo_name}/"
 
-# write repository information in pom.xml use variables
+# write repository block in pom.xml use variable option
 def repository_entry(repo_id: str, url: str) -> str:
     return (
         "        <repository>\n"
@@ -84,14 +76,13 @@ def build_repositories_block(a: str, b1: str, nexus_url: str) -> str:
 
     elif b1 == "B1b":
         # Explicit <id>central</id> pointing to real Maven Central + private repo.
-        # Technically overrides SuperPOM's central with identical URL (public maven central)
-        # done explicitly (rather than inherited) for symmetry with B1a/B1c and readability.
+        # overrides SuperPOM's central with identical URL (public maven central)
+        # this is done explicitly (rather than inherited) for symmetry with B1a/B1c in other service
         entries.append(repository_entry("central", "https://repo.maven.apache.org/maven2"))
         entries.append(repository_entry(private_repo_name, private_url))
 
     elif b1 == "B1c":
         # Override <id>central</id> with nexus maven public proxy + private repo.
-        # Direct Central unreachable; public packages resolve through Nexus proxy.
         proxy_url = nexus_repo_url(nexus_url, MAVEN_PUBLIC_PROXY_REPO)
         entries.append(repository_entry("central", proxy_url))
         entries.append(repository_entry(private_repo_name, private_url))
@@ -160,7 +151,7 @@ POM_TEMPLATE = """\
 
 
 def generate_pom_xml(a: str, b1: str, b2: str, nexus_url: str) -> str:
-    # 1. Validate inputs
+    # 1. validate inputs, raise error
     if a not in A_TO_PRIVATE_REPO:
         raise ValueError(f"Unknown A: {a}")
     if b1 not in {"B1a", "B1b", "B1c", "B1d"}:
@@ -172,7 +163,7 @@ def generate_pom_xml(a: str, b1: str, b2: str, nexus_url: str) -> str:
             f"B2c is invalid in Maven (<version> must be set)."
         )
 
-    # 2. Invalid combination
+    # 2. invalid combination
     if a == "A3" and b1 == "B1c":
         raise ValueError("combination A3 x B1c is invalid, A3 doesn't have proxy repo")
 

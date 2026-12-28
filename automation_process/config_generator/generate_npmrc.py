@@ -2,24 +2,22 @@
 This script generates the content of an .npmrc file for one experiment cell (for npm service),
 based on variables A (Nexus repo type) and B1 (package manager configuration)
 
-This script is used by node.js CI pipeline YAML file before running `npm install --dry-run --json` to obtain resolution output
+This script is used by node.js CI pipeline YAML file before running resolution command
 
-Some Design decisions:
+Design decisions:
 
 - The internal npm packages in this thesis are UNSCOPED.
   This is intentional: package with scoped names and scope-based routing is a security-hardening method which can mitigate dependency confusion,
   this is out of scope for the research question sub-RQ1
 
-- The test Variable B1b and B1c contain TWO `registry=` lines and doesn't use scope-routing.
-
-
+- The test Variable B1b and B1c contain TWO  registry=  lines and doesn't use scope-routing.
 
 """
 
 
 
-# Mapping from variable A to the Nexus repo that .npmrc's `registry=` line will point to (the "private-facing entry point" for the cell)
-# These names exactly match the Nexus repo names configured manually in Nexus during the one-time setup step
+# Mapping from variable A to the Nexus private repo that .npmrc's  registry=  line will point to 
+# These names exactly match the Nexus repo names which are created manually in Nexus 
 
 A_TO_PRIVATE_REPO = {
     "A1a": "npm-group-public-first",
@@ -29,7 +27,7 @@ A_TO_PRIVATE_REPO = {
 }
 
 # Name of the public-proxy repo in Nexus (used only for B1c).
-# A3 only has internal hosted repo, does NOT have proxy repo -> combination A3 x B1c is invalid.
+
 PUBLIC_PROXY_REPO = "npm-public-proxy"
 
 # The public npm registry, used in B1b.
@@ -47,7 +45,7 @@ def generate_npmrc(A, B1, nexus_url):
 
     Returns:
     str  -> the .npmrc file content to write.
-    None -> no .npmrc file is written (B1d = "default", meaning no config file).
+    None -> no .npmrc file is written (B1d = "default configuration", which means no config file).
 
     
     If A or B1 is unknown, or if the combination is invalid (currently only A3 x B1c) 
@@ -61,12 +59,12 @@ def generate_npmrc(A, B1, nexus_url):
 
     private_repo = A_TO_PRIVATE_REPO[A]
 
-    # set up the Nexus repo URL that will appear in the `registry=` line (in .npmrc file)
+    # set up the Nexus repo URL that will appear in the  registry=  line (in .npmrc file)
     private_registry_url = f"{nexus_url}/repository/{private_repo}/"
 
     #2. construct the file content for corresponding test variables
     # B1a: single private registry URL.
-    # B1a only  has one line of `registry=` , which points at the A-derived Nexus repo (group repo URL, or internal-hosted repo URL).
+    # B1a only has one line of  registry=  , which points at the A-derived Nexus repo (group repo URL, or internal-hosted repo URL).
     if B1 == "B1a":
         return f"registry={private_registry_url}\n"
 
@@ -78,9 +76,9 @@ def generate_npmrc(A, B1, nexus_url):
         )
   
 
-    # B1c: multiple registry URLs with public access via Nexus proxy.
+    # B1c: multiple registry URLs with public access through Nexus proxy repo.
     if B1 == "B1c":
-        # A3 has only internal-hosted repo, no proxy repo -> the combination (A3 x B1c) is invalid.
+        # A3 only contains internal-hosted repo, no proxy repo -> the combination (A3 x B1c) is invalid.
         if A == "A3":
             raise ValueError(
                 "Invalid combination: variable A3 does not have public-proxy repo, so B1c cannot be constructed"

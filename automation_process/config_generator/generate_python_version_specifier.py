@@ -1,6 +1,6 @@
 """
 Generate python version specifier (variable B2) for python service
-method: crate a hardcoded pyproject.toml based on the existing pyproject.toml, then overwrite it
+method: create a pyproject.toml based on the existing pyproject.toml, then overwrite it
 only change the version specifier of internal packages to represent variable B2
 Public package version (e.g. Flask) are fixed, experiment condition stays stable.
 """
@@ -16,7 +16,7 @@ INTERNAL_PACKAGES = [
 
 VERSION_SPECIFIERS = {
     "B2a": "==1.0.0",
-    "B2b": ">=1.0.0,<2.0.0",
+    "B2b": ">=1.0.0,<2.0.0",   # half-open range
     "B2c": "",
 }
 
@@ -58,6 +58,6 @@ if __name__ == "__main__":
         with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as tmp:
             tmp_path = Path(tmp.name)
         generate_python_version_specifier(variable, tmp_path)
-        print(f"\n===== variable {variable} =====")
+        print(f"\n------ variable {variable} ------------")
         print(tmp_path.read_text(encoding="utf-8"))
         tmp_path.unlink()

@@ -1,7 +1,7 @@
 """
 Generate npm version specifier (variable B2) for npm service
-methode: directly modify the original services/nodejs/package.json: but only change the version specifier of internal packages
-public packages (e.g. express) are not touched, keep the experiment condition and environment stable
+method: directly modify the original services/nodejs/package.json: but only change the version specifier of internal packages
+version of public packages (e.g. express) are not changed, keep the experiment condition and environment stable
 """
 
 import json
@@ -18,13 +18,13 @@ INTERNAL_PACKAGES = [
 # specific value for each version specifier for internal packages
 VERSION_SPECIFIERS = {
     "B2a": "1.0.0",   # pinned (exact version)
-    "B2b": ">=1.0.0 <2.0.0",  # range (closed, primitive operators)
+    "B2b": ">=1.0.0 <2.0.0",  # range (half-open, primitive operators)
     "B2c": "*",       # unspecified (matches any version)
 }
 
 
 def generate_npm_version_specifier(B2, package_json_path):
-    # Modify original package.json file. Only internal packages' version are changed.
+    # Modify original package.json file. Only internal packages'version are changed.
     if B2 not in VERSION_SPECIFIERS:
         raise ValueError(
             f"Unknown B2 variable: {B2!r}. Expected one of {list(VERSION_SPECIFIERS)}."
@@ -43,15 +43,14 @@ def generate_npm_version_specifier(B2, package_json_path):
 
     with path.open("w", encoding="utf-8") as f:
         json.dump(npm_package_json, f, indent=2)
-        f.write("\n")  # trailing newline (matches typical package.json style)
+        f.write("\n")  
 
     print(f"Applied {B2} ({specifier!r}) to internal packages in {path}")
 
 
+# for inspeciftion: create a temp file to apply these change, 
+# show the changed content of B2a, B2b, B2c without touching the real package.json yet (for debugging).
 if __name__ == "__main__":
-    # for inspeciftion: create a temp fil to apply these change, 
-    # show the changed content of B2a, B2b, B2c without touching the real package.json yet (for debugging).
-   
 
     REPO_ROOT = Path(__file__).resolve().parent.parent.parent
     source = REPO_ROOT / "services" / "nodejs" / "package.json"
