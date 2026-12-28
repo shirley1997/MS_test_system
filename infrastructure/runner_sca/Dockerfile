@@ -1,12 +1,12 @@
 
 # this image is used for sub-RQ2, so the SCA tools are installed inside this image: Trivy, DepGate, DepCheck
 # GitHub Actions self-hosted runner for dependency confusion experiments
-# Base image        : Ubuntu 24.04
-# Toolchains (pinned) : Node 24.18.0, npm 11.16.0, Python 3.12.4, pip 26.2.1,
-#                     Temurin JDK 25.0.3, Maven 3.9.16, Git 2.45.2
-# Runner binary     : v2.338.0 (10.10.2026: the previous version 2.335.1 is deprecated)
-# Registration mode : persistent 
-# Token supply      : runtime enviroment variable (token is short-lived, should not be embedded inside container)
+# Base image: Ubuntu 24.04
+# Tools (pinned) : Node 24.18.0, npm 11.16.0, Python 3.12.4, pip 26.2.1, Maven 3.9.16
+# Tools (not pinned, installed with APT) : Temurin JDK 25, Git
+# Runner binary: v2.338.0 (10.10.2026: the previous version 2.335.1 is deprecated)
+# Registration mode: persistent 
+# registration token  : runtime environment variable (token is short-lived, should not be embedded inside container)
 
 
 FROM ubuntu:24.04
@@ -181,15 +181,7 @@ RUN curl -fsSL -o /tmp/trivy.tar.gz \
 # 16.10.2026: super-confused is replaced by the tool DepCheck (its name-shape filter makes the registry checks
 # the internal package names of the test application never fires, because the internal package names of this test application 
 #does not fit its name pattern)
-# install super-confused 1.2.0: a DC-specific SCA tool found on github.
-# it is a npm package with version 1.2.0, but the GitHub repo has no releases and no tags 
-# Published npm package versions are 1.0.0, 1.1.0, 1.2.0.
 
-# use npm install -g to install the binary in /usr/bin/super-confused.
-# npm cache cleaned afterwards so root's build-time cache does not stay in the image.
-#ARG SUPER_CONFUSED_VERSION=1.2.0
-#RUN npm install -g "super-confused@${SUPER_CONFUSED_VERSION}" \
-#    && npm cache clean --force
 
 
 # install DepGate 0.10.0: the second DC-specific SCA tool.
@@ -212,7 +204,7 @@ RUN mkdir -p /opt/depcheck \
     && python3.12 -I /opt/depcheck/depcheck.py --version
 
 
-# set up non-root user for the runner cause GHF runner rejects to to run as root -> create user called "runner"
+# set up non-root user for the runner cause github runner refuse to run as root -> create user called "runner"
 
 RUN useradd -m -s /bin/bash runner \
     && echo "runner ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
@@ -222,7 +214,7 @@ WORKDIR /home/runner
 
 # new line added to fix the problem of Maven's built-in HTTP-blocker mirror
 # maven refuses to access HTTP repository since 3.8.1, redirect request to dummy 0.0.0.0
-# a setting.xml file is created and baked into image to override the block in default settings.xml
+# a settings.xml file is created and baked into image to override the block in default settings.xml
 RUN mkdir -p /home/runner/.m2
 COPY --chown=runner:runner settings.xml /home/runner/.m2/settings.xml
 
@@ -230,7 +222,7 @@ COPY --chown=runner:runner settings.xml /home/runner/.m2/settings.xml
 # and fix the vuln database version for reproducibility
 
 # This runs as the "runner" user, so the cache goes to /home/runner/.cache/trivy.
-# TRIVY_CACHE_DIR is set explicitly, so no flag "--cache-dir" is nessasary,
+# TRIVY_CACHE_DIR is set explicitly, so no flag "--cache-dir" is necessary,
 # the trivy db will download into the specific directory
 ENV TRIVY_CACHE_DIR=/home/runner/.cache/trivy
 
@@ -243,7 +235,7 @@ RUN trivy image --download-db-only --no-progress \
 # now change the version to 2.338.0
 
 
-# SHA-256 verification means the build fails if the tarball is correpted (protect integrity)
+# SHA-256 verification means the build fails if the tarball is modified (protect integrity)
 # The checksum source: https://github.com/actions/runner/releases/tag/v2.338.0
 
 # IMPORTANT!: This is the one version in the image that may need to be changed during experiments.

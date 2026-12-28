@@ -2,26 +2,23 @@
 
 # A script that runs every time the container starts.
 # A GitHub Actions self-hosted runner needs to do 3 things:
-#     1. Tell GitHub "hi, I exist, send me jobs" (REGISTERING)
-#     2. wait for GitHub to send jobs, then run the jobs
-
-
-#   Without step 3, every time restart the container, GitHub thinks the old runner is still around. 
-# After a few restarts (e.g. during experiment or testing), GitHub's UI will show a lot of "offline" dead runners in the list.
+# 1. GitHub (REGISTERING)
+# 2. wait for GitHub to send jobs, then run the jobs
+# 3. remove the runner from GitHub manually if nessasary (this runner is persistent)
 
 # About this script:
 # Every time `docker run` starts a new container from image.
 # The Dockerfile ends with `ENTRYPOINT ["/home/runner/entrypoint.sh"]` 
 # means "run this script when the container starts, and keep the container alive as long as this script is running."
-#
+
 # things must be provided:
 #   GH_REPO_URL   github repo of thesis
 #   GH_TOKEN      A one-time registration token from GitHub. expires in 1 hour
 
 # Optional things to pass:
-#   RUNNER_NAME   What to call this runner in GitHub's UI. Default: the container's hostname (some random Docker ID).
+# RUNNER_NAME   What to call this runner in GitHub's UI. Default: the container's hostname (some random Docker ID).
 
-#   RUNNER_LABELS Labels are how workflows say "run me on THIS kind of runner"
+# RUNNER_LABELS Labels are how workflows say "run me on THIS kind of runner"
 # (e.g. `runs-on: thesis-runner`). Default: thesis-runner
 
 
@@ -47,15 +44,12 @@ RUNNER_LABELS="${RUNNER_LABELS:-thesis-runner}"
 
 # Register this container with GitHub
 
-
-
-
 # Check if this container has already been registered before
 # The file .credentials is written by config.sh on successful first registration. and will exist inside container
 # So next time if the container start again (not removed), it will keep the credential and doesn't need the registration again
 # flag "--replace": if a runner with this name already exists in GitHub's list, replace it. 
 # 08.08.26: added "--disableupdate" to prevent auto update of github runners, 
-# will manually edit the runner install command in dockerfile only when the runner version is descrapted
+# will manually edit the runner install command in dockerfile only when the runner version is deprecated
 # avoid "name already taken" error when restart the container.
 
 if [ -f .credentials ]; then
@@ -75,12 +69,6 @@ else
         --disableupdate 
 
 fi
-
-
-# suitable cases: 1. first start (need registration).  
-# 2. restart (container not removed), doesn't need registration token because credential file is already there
-# 3. during official experiment phase, we should fully discard cache between cells, so the runner container
-# need to be removed again and again when starting testing new cell, in this case we need to register everytime.
 
 
 # start the runner and keep it running

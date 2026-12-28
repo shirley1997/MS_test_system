@@ -1,10 +1,10 @@
 # GitHub Actions self-hosted runner for dependency confusion experiments
-# Base image        : Ubuntu 24.04
-# Toolchains (pinned) : Node 24.18.0, npm 11.16.0, Python 3.12.4, pip 26.2.1,
-#                     Temurin JDK 25.0.3, Maven 3.9.16, Git 2.45.2
-# Runner binary     : v2.338.0 (10.10.2026: the previous version 2.335.1 is deprecated)
-# Registration mode : persistent (single long-lived runner)
-# Token supply      : runtime enviroment variable (token is short-lived, should not be embedded inside container)
+# Base image: Ubuntu 24.04
+# Tools (pinned) : Node 24.18.0, npm 11.16.0, Python 3.12.4, pip 26.2.1, Maven 3.9.16
+# Tools (not pinned, installed with APT) : Temurin JDK 25, Git
+# Runner binary: v2.338.0 (10.10.2026: the previous version 2.335.1 is deprecated)
+# Registration mode : ephemeral (one new container per experiment cell)
+# registration token : runtime environment variable (token is short-lived, should not be embedded inside container)
 
 
 FROM ubuntu:24.04
@@ -157,7 +157,7 @@ ENV MAVEN_HOME=/opt/maven
 ENV PATH="${MAVEN_HOME}/bin:${PATH}"
 
 
-# set up non-root user for the runner cause GHF runner rejects to to run as root -> create user called "runner"
+# set up non-root user for the runner cause the github runner reject to run as root -> create user called "runner"
 
 RUN useradd -m -s /bin/bash runner \
     && echo "runner ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
@@ -167,7 +167,7 @@ WORKDIR /home/runner
 
 # new line added to fix the problem of Maven's built-in HTTP-blocker mirror
 # maven refuses to access HTTP repository since 3.8.1, redirect request to dummy 0.0.0.0
-# a setting.xml file is created and baked into image to override the block in default settings.xml
+# a settings.xml file is created and baked into image to override the block in default settings.xml
 RUN mkdir -p /home/runner/.m2
 COPY --chown=runner:runner settings.xml /home/runner/.m2/settings.xml
 
@@ -175,7 +175,7 @@ COPY --chown=runner:runner settings.xml /home/runner/.m2/settings.xml
 # stand 10.10.2026: the previous used runner version v2.335.1 is deprecated! 
 # now change the version to 2.338.0
 
-# SHA-256 verification means the build fails if the tarball is correpted (protect integrity)
+# SHA-256 verification means the build fails if the tarball is modified (protect integrity)
 # The checksum source: https://github.com/actions/runner/releases/tag/v2.338.0
 
 # IMPORTANT!: This is the one version in the image that may need to be changed during experiments.

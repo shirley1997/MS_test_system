@@ -1,7 +1,7 @@
 # Per-service CI pipeline for Node.js service. One run of this workflow = one experiment cell
 
 # what will this workflow do:
-  # execute one job: "run-cell", including 7 steps
+  # execute one job: "run-cell", including several steps
 #   1. Receives cell inputs from the central automated pipeline (or manually from the github UI when we manually trigger the workflow)
 #   2. Generates the .npmrc file using the script: automation_process/config_generator/generate_npmrc.py
 #   3. Runs resolution command inside services/nodejs/
@@ -57,7 +57,7 @@ jobs:
         uses: actions/checkout@v7
 
       
-      #additional step: clean up (only for development phase)
+      #additional step: remove the files and caches of the previous cell
       - name: Clean the filesystem before next cell run
         working-directory: services/nodejs
         run: |
@@ -109,7 +109,7 @@ jobs:
             print(f"step [generate_npmrc] this combination is invalid: {e}")
           PY
 
-      # 4. apply B2 (version specifier): pinned / (close) ranged / unspecified
+      # 4. apply B2 (version specifier): pinned / (half-open) ranged / unspecified
       # will directly edit services/nodejs/package.json to change the version specification of internal packages
       - name: Apply version specifier (B2)
         run: |
@@ -146,12 +146,12 @@ jobs:
       # based on this package-lock.json to update the package from the configured registry in .npmrc (according to the cell)
       # bug fixed 07.09: edge case: if update phase fail (e.g. because of the input configuration), the fixed lockfile is still there
       # and names "package-lock.json", it will be uploaded as artifact to GitHub, which will cause incorrect result classification
-      # becuase this is lockfile from setup phase, not produced by update phase
+      # because this is lockfile from setup phase, not produced by update phase
       # solution: 
       #  1.copy fixed baseline file to npm service directory as "package-lock.json"
-      # 2. then copy another portion named "Cell ID_setup-lock.json"
+      # 2. then copy another portion named <cell_id>_setup-package-lock.json
       # and if update phase fails, then remove the fixed baseline file "package-lock.json"
-      # otherwise the central pipeline thinks the update phase is successful becuase it received package-lock.json (which is actually fixed baseline file)
+      # otherwise the central pipeline thinks the update phase is successful because it received package-lock.json (which is actually fixed baseline file)
       #  use set -o pipefail: let the exit code of the pipeline be npm's exit code, not tee's.
       # without using it, a pipeline reports the exit code of the LAST command (tee),
       # so a failed npm update looks successful and its setup phase lockfile is uploaded as evidence. (which is wrong!)
@@ -217,32 +217,15 @@ jobs:
             rm -f package-lock.json
           fi
 
-
-      # 6. Run dependency resolution command
-      # this step is implemented before the variable C1 step is implemented (stand: 11.07.2026)
-      # here we should check the content of generated package-lock.json, it contains package name+version+resolved URL
-      # IMPORTANT: the planned command "npm install --dry-run --json" only shows package name + version -> not optimal to use here
-      # We save stdout of resolution command to a file and upload it together with package-lock.json,
-      # because the result "resolution_error" should also be inspected
-  
-      
-      # - name: Run npm install --package-lock-only
-      #   id: run_npm
-      #   working-directory: services/nodejs
-      #   # `continue-on-error: true` so a resolution error does not skip the artifact upload step below. 
-      #   continue-on-error: true
-      #   run: |
-      #     npm install --package-lock-only 2>&1 | tee "${{ inputs.cell_id }}_npm_log.txt" || true
       
 
 
       # sub-RQ2 test round: run Trivy against this cell's files.
-      # the switch input run_sca is turned on, so this step can be run or not run.
+      # this step and the following SCA tool steps are only executed if the input run_sca is "on"
       # Three scans per cell:
       #   1. declared only  + json       -> the SCA report that would be classified
       #   2. declared only  + cyclonedx  -> the output format that can carry an origin URL
       #   3. everything     + json       -> what changes when installed packages are visible
-      # Scan 2 is SBOM-only, so it needs no vulnerability database.
       # Exit codes are captured using PIPESTATUS.
 
       # trivy_write_file is the filename prefix for everything Trivy writes (e.g. pip_A1a_..._trivy). 
@@ -282,7 +265,7 @@ jobs:
           ls -l ${trivy_write_file}_* | tee -a "${trivy_write_file}_log.txt"
 
       # the step of run DepGate scan
-      # use 2 analysis mode (the output will be compared): compare, heuristics
+      # has 3 scans: compare, heuristics, heuristics with direct dependencies only
       - name: Run DepGate (SCA Tool)
         if: inputs.run_sca == 'on'
         working-directory: services/nodejs
@@ -315,7 +298,7 @@ jobs:
 
           ls -l ${depgate_write_file}_* | tee -a "${depgate_write_file}_log.txt"
 
-      # DepCheck: takes the package names read from manifest / lofkcile, then checks the public registry 
+      # DepCheck: takes the package names read from manifest / lockfile, then checks the public registry 
       # scan 1 = check package.json (declared dependencies), scan 2 = check package-lock.json (resolved dependencies)
       - name: Run DepCheck (SCA Tool)
         if: inputs.run_sca == 'on'
@@ -356,6 +339,7 @@ jobs:
 
       # 7. Upload the resolution output (package-lock.json + command output) and evidence files as one artifact. 
       # The central automated pipeline will download and classify it, and write one row to results.csv.
+      # .npmrc is a hidden file and is not uploaded by default
       - name: Upload raw resolution output of npm (package manager)
         uses: actions/upload-artifact@v7
         with:

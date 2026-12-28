@@ -45,7 +45,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      # additional step: clean up (only for development phase)
+      # additional step: remove the files of the previous cell
       
       - name: Clean the filesystem before next cell run
         working-directory: services/java
@@ -105,8 +105,7 @@ jobs:
       # Output:
       # "${cell_id}_mvn_log.txt" -> full console output, incl. "Downloading from <repoId>: <URL>" lines
       # "${cell_id}_lockfile.json" -> file for classification! contains package's name, version, resolved URL
-      # (earlier also ran maven-dependency-plugin:tree here. This command is removed 06.09.2026 - it duplicated the
-      # resolution generate already performs, back-to-back with no cache clear in between. See thesis log 06.09.2026.)
+
       - name: Apply CI pipeline operation (C1a - initial install) and run resolution command
         if: inputs.C1 == 'C1a'
         working-directory: services/java
@@ -130,9 +129,7 @@ jobs:
       # run maven-lockfile:generate and records the lockfile and command output as setup evidence).
       #   Phase 2 (update phase, resolve based on real A, B1, B2 configuration): restore cell pom.xml,
       # run maven-lockfile:generate with -U to force metadata re-check against remotes.
-      # (Previously used maven-dependency-plugin:tree for phases 1&2, 
-      # maven-lockfile:generate command only added at the end of phase 2. removed the dependency:tree command at 06.09.2026, as it is redundant second
-      # resolution, see thesis log 06.09.2026. -U is used for maven-lockfile:generate
+      # -U is used for maven-lockfile:generate
       # confirmed via Maven's own CLI reference that -U is a core flag, can be used to force maven to check refreshed metadata
       # https://maven.apache.org/ref/current/maven-embedder/cli.html
       - name: Apply CI pipeline operation (C1b - package update) and run update command
@@ -181,8 +178,8 @@ jobs:
       # C1c: rebuild with lockfile 
       # update 08.08.2026: maven doesn't have native lockfile, but third party has proposed a maven-lockfile plugin
       # 3 phases:
-        # phase 1: use the cell's inputs, pom.xml to do initial reolution and generate the lockfile using goal "generate"
-        # phase 2: use the goal "freeze" to generate a file pom.lockfile.xml, pin version of direct + transitive depedencies
+        # phase 1: use the cell's inputs, pom.xml to do initial resolution and generate the lockfile using goal "generate"
+        # phase 2: use the goal "freeze" to generate a file pom.lockfile.xml, pin version of direct + transitive dependencies
         # phase 3: rebuild with maven-lockfile (actually based on the file pom.lockfile.xml)
       - name: Apply CI pipeline operation (C1c) 
         if: inputs.C1 == 'C1c'
@@ -235,12 +232,12 @@ jobs:
 
 
       # sub-RQ2 test round: run Trivy against this cell's files.
-      # the switch input run_sca is turned on, so this step can be run or not run.
+      # this step is only executed if the input run_sca is "on"
       # Three scans per cell:
       #   1. declared only  + json       -> the SCA report that would be classified
       #   2. declared only  + cyclonedx  -> the output format that can carry an origin URL
       #   3. everything     + json       -> what changes when installed packages are visible
-      # Scan 2 is SBOM-only, so it needs no vulnerability database.
+      
       # Exit codes are captured using PIPESTATUS.
 
       # trivy_write_file is the filename prefix for everything Trivy writes (e.g. pip_A1a_..._trivy). 
