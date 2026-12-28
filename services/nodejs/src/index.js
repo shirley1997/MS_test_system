@@ -32,7 +32,7 @@ app.post('/events', async (req, res) => {
     });
   }
 
-  // 2. Forward event to the python service using the internal package "xueting-thesis-service-fasong"
+  // Forward event to the python service using the internal package "xueting-thesis-service-fasong"
   try {
     const downstream = await forwardEvent(PYTHON_SERVICE_URL, req.body);
 

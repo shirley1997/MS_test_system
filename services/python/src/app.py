@@ -14,7 +14,7 @@ app = Flask(__name__)
 JAVA_SERVICE_URL = "http://localhost:8080/aggregate"
 
 
-# Health check endpoint, used to test whether the service is running. dev gets clear feedback
+# Health check endpoint, used to test whether the service is running. 
 @app.route("/health", methods=["GET"])
 def health():
     return jsonify(status="ok", service="process-event-http-api")

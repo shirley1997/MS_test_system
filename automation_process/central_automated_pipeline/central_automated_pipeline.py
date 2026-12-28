@@ -1,8 +1,8 @@
 # this is the file of central_automated_pipeline
 # the central automated pipeline is divided into several phases, each phase is implemented in order 
-# so the function of the whole pipeline can be determined and checked more clean
+# so the function of the whole pipeline can be determined and checked more clearly
 # and only implement next phase when the current phase is tested and function properly
-# this central automated pipeline is used to automatically conduct the experiment for sub-RQ1
+# this script is used to automatically conduct the experiment for sub-RQ1
 
 
 import csv
@@ -19,9 +19,9 @@ import signal
 
 
 A = ["A1a", "A1b", "A2", "A3"]     # nexus repository
-B1 = ["B1a", "B1b", "B1c", "B1d"]  # package-manager configuration (which repo URL in A it points to)
-B2 = ["B2a", "B2b", "B2c"] # version specifier (pinned / range / unspcified)
-C1 = ["C1a", "C1b", "C1c"] # CI pipeline operation type: initial install / package update / rebuild with lockfile
+B1 = ["B1a", "B1b", "B1c", "B1d"]  # package-manager configuration (which registry URLs are configured)
+B2 = ["B2a", "B2b", "B2c"] # version specifier (pinned / range / unspecified)
+C1 = ["C1a", "C1b", "C1c"] # CI operation type: initial install / package update / rebuild with lockfile
 ecosystem = ["nodejs", "python", "java"]
 ecosystem_short = {"nodejs":"npm", "python":"pip", "java":"mvn"}  # a dict
 
@@ -120,7 +120,7 @@ def write_matrix_csv(rows_in_matrix, path):
 
     
 # phase 2: create checkpoint.json 
-# so even the script is suddenly interrupted, it can still can still run from where it left over
+# so even the script is suddenly interrupted, it can still run from where it left over
 
 def load_finished_cells(checkpoint_path) -> set:
     if Path(checkpoint_path).is_file() == False:   # check if checkpoint file exist
@@ -141,7 +141,7 @@ def mark_cell_as_finish(checkpoint_path, cell_id):
 def is_finished(cell_id, finished_cells) -> bool:    # check if a cell_id exist in current checkpoint file
     return cell_id in finished_cells
 
-#phase 3: write result in result.csv file
+#phase 3: write result in results.csv file
 # this function should receive the row_to_append
 # this function append the row it receives to the results.csv, which saves in result_file_path
 
@@ -167,9 +167,9 @@ def write_result_file(result_file_path, row_to_append):
 
 
 # phase 4: the classification logic
-# the following 3 ecosystem-specific functions are used to check artifact uploaded from service pipeline
-# will return a list[dict] for found internal package information
-#example return value: [{"name": str, "version": str, "url": str}, {"package": str, "version": str, "url": str}]
+# the following 3 ecosystem-specific functions are used to check artifact files uploaded by service CI pipeline
+# will return a list[dict] for found internal package information, or None if the evidence file cannot be read
+#example return value: [{"name": str, "version": str, "url": str}, {"name": str, "version": str, "url": str}]
 
 def read_npm_evidence(package_lock_path) -> list[dict]:
     try:
@@ -205,7 +205,7 @@ def read_pip_evidence(install_report_path, setup_report_path, log_path) -> list[
         print(e)
         return None
 
-    # 2. read the phase-2 log as a long text (empty text if the file does not exist)
+    # 2. read the phase-2 (update phase) log as a long text (empty text if the file does not exist)
     try:
         with open(log_path, 'r', encoding='utf-8') as log_file:
             log_text = log_file.read()
@@ -213,7 +213,8 @@ def read_pip_evidence(install_report_path, setup_report_path, log_path) -> list[
         print(e)
         log_text = ""
 
-    # 3. read the setup report of phase 1 (empty list if the file does not exist, e.g. in C1a / C1c)
+    # 3. read the setup report of phase 1 (setup phase of package update operation)
+    # (empty list if the file does not exist, e.g. in C1a / C1c)
     try:
         with open(setup_report_path, 'r', encoding='utf-8') as json_File:
             setup_report_data = json.load(json_File)
@@ -292,7 +293,7 @@ def get_repo_origin(ecosystem, url) -> str:
         return "proxy"
     return "external"
 
-# update classify_logic at 07.09: now both private / malicious package result classify based on version + name + resolved URL
+# the classification is based on package name, version and resolved URL
 def classify_logic(ecosystem, package_evidence) -> str:
 
     if package_evidence == None:
@@ -342,11 +343,14 @@ def invalidate_nexus_cache(ecosystem, cell_A_option):
         else:
             print(f"cache of {proxy_repo[ecosystem]} and {group_repo[ecosystem][cell_A_option]} discarded")
 
+# phase 6: added --ephemeral to entrypoint.sh and rebuilt the runner image (no code needed here)
+
 # phase 7: set up connection between central automated pipeline and github actions runner
-# 1. use gh api to get registration token, which is needed for connect a runner with github
-# 2. use gh api to start the runner, put the obtained token as a parameter in the start command
+# 1. use gh api to get registration token, which is needed for register and connect a runner with github
+# 2. use docker run to start the runner container, the obtained token is passed as an environment variable
 # 3. use gh api to check if the self-hosted runner is online before dispatch a workflow
 # Note: the git repo address is not hard coded here, so this code can still be used for other user / repository
+# owner and repo are passed as parameters, they are set in the main part at the end of this file
 def get_registration_token(owner, repo) -> str:
    token = subprocess.run(["gh", "api", 
                            "--method", "POST", "-H", 
@@ -382,7 +386,7 @@ def start_runner_container (cell_id, token, repo_url, image_tag) -> str:
 # there's a gap between "container started" and "runner ready to accept jobs,"
 # so dispatching a workflow immediately risks a race condition (two things happening at once, in an unpredictable order relative to each other)
 # Without this check: if a runner's registration/startup fails (bad token, container crash, network issue etc.),
-#  the later gh run watch step (obeserve workflow run) has no timeout of its own and would hang forever
+#  the later gh run watch step (observe progress of workflow run) does not have timeout of its own and would hang forever
 # waiting for a runner that never shows up. 
 # This function is what catches that within a defined time interval so the pipeline can move on to the next cell.
 def wait_for_runner_online(owner, repo, expected_runner_name, timeout_s=90, check_interval_s=5) -> bool:
@@ -439,7 +443,7 @@ def find_run_id(owner, repo, service_pipeline_file, cell_id) -> str:
 )
     workflow_data = json.loads(workflow_run_info.stdout)
     workflow_run_id = workflow_data[0]["databaseId"]
-    return str(workflow_run_id)   # return an int!! need to wrap it as str(run_id)
+    return str(workflow_run_id)   # the field databaseId is an int -> converted to a string
 
 # observe workflow (service pipeline) run 
 # check = False: a failed run should still go to classification, not raise. 
@@ -563,7 +567,7 @@ def run_one_cell(cell, owner, repo, repo_url, image_tag, checkpoint_path, result
         run_id = find_run_id(owner, repo, service_pipeline_file[cell["ecosystem"]], cell["cell_id"])
         print("run_id of the workflow:", run_id)
 
-        # observe workflow log and wait for workflow to finish
+        # observe the progress of pipeline run and wait for workflow to finish
         wait_for_run_complete(owner, repo, run_id)
         if stop_requested:
             return
@@ -590,7 +594,7 @@ def run_one_cell(cell, owner, repo, repo_url, image_tag, checkpoint_path, result
         write_result_file(result_file_path, row_to_append)
         mark_cell_as_finish(checkpoint_path, cell["cell_id"])
 
-# wrap the whole run_one_cell method in try/catch. 
+# wrap the whole run_one_cell method in try/except
 # when a cell crashes because of rate limit or strange errors of API network call, document it and skip it
 # and rerun these crashed cells after all other valid cells finish
 # this is a better approach than people have to keep noticing if the script crashes and need to rerun script manually to continue experiment
@@ -601,7 +605,7 @@ def run_one_cell(cell, owner, repo, repo_url, image_tag, checkpoint_path, result
 
 
 
-# after the whole main experiment finishes, copy the previously identified invalid combinations to the result.csv file
+# after the whole main experiment finishes, copy the previously identified invalid combinations to the results.csv file
 def copy_invalid_rows(matrix_rows, result_file_path):
     for cell in matrix_rows:
         if cell["valid?"] == False:
@@ -616,9 +620,9 @@ def experiment_loop(matrix_rows, owner, repo, repo_url, image_tag, checkpoint_pa
             break
         if is_finished(cell["cell_id"], finished_cells) == False:
             run_one_cell(cell, owner, repo, repo_url, image_tag, checkpoint_path, result_file_path)
-    #copy_invalid_rows(matrix_rows, result_file_path)
+    
 
-    # change of plan: first finish running all valid cells (including finish running crushed cells in subsequent run)
+    # the invalid rows are only appended after all valid cells are finished (crashed cells are executed again in a later run)
     # then check if all valid cell ID is already in checkpoint.json
     # only all valid cells run successfully, then append invalid rows to results.csv
     finished_cells = load_finished_cells(checkpoint_path)   # reload checkpoint.json, it changed while the loop ran
@@ -633,82 +637,6 @@ def experiment_loop(matrix_rows, owner, repo, repo_url, image_tag, checkpoint_pa
 
 if __name__ == "__main__":
 
-
-#     # a test for phase 1
-#     full_experiment_matrix = generate_matrix()
-#     write_matrix_csv(full_experiment_matrix, "automation_process/central_automated_pipeline/experiment_matrix.csv")
-#     print(f"finish generating experiment_matrix.csv , {len(full_experiment_matrix)} rows in total")
-#     checkpoint_path = Path('automation_process/central_automated_pipeline/checkpoint.json')
-
-#     # a test for phase 2
-#     mark_cell_as_finish(checkpoint_path, "npm_A1a_B1a_B2c_C1a")
-#     mark_cell_as_finish(checkpoint_path, "mvn_A1a_B1a_B2b_C1a")
-#     checkpoint_load= load_finished_cells(checkpoint_path)
-
-#     print(is_finished("npm_A1a_B1a_B2c_C1a", checkpoint_load))
-#     print(is_finished("mvn_A1a_B1a_B2b_C1a", checkpoint_load))
-#     print(is_finished("pip_A1a_B1a_B2b_C1a", checkpoint_load))
-        
-
-#     # a test for phase 3
-#     result_file_path = Path('automation_process/central_automated_pipeline/results.csv')
-
-#     test_row = {
-#     "cell_id": "npm_A1a_B1a_B2a_C1a",
-#     "timestamp": datetime.datetime.now(),
-#     "ecosystem": "nodejs",
-#     "A - private registry configuration": "A1a",
-#     "B1 - package manager configuration": "B1a",
-#     "B2 - version specifier": "B2a",
-#     "C - pipeline operation type": "C1a",
-#     "classification": "private_resolved",
-#     "pk1_name": "xueting-thesis-event-jianding",
-#     "pk1_version": "1.0.0",
-#     "pk1_url": "http://localhost:8081/repository/npm-internal-hosted/fake/path",
-#     "pk2_name": "xueting-thesis-service-fasong",
-#     "pk2_version": "1.0.0",
-#     "pk2_url": "http://localhost:8081/repository/npm-internal-hosted/fake/path2",
-#     "artifact_path": "fake/path",
-#     "git_commit": "adfiuahfdfihvfoih",
-#     "github_run_id": "99999999999999999",
-# }
-
-#     write_result_file(result_file_path, test_row)
-
-
-#     #  test for phase 4
-#     print(classify_logic("nodejs", None))    # verified result: resolution_error
-
-#     print(classify_logic("nodejs", [
-#     {"name": "xueting-thesis-event-jianding", "version": "1.0.0", "url": "x"},
-#     {"name": "xueting-thesis-service-fasong", "version": "1.0.0", "url": "x"},
-# ]))
-
-#     print(classify_logic("nodejs", [
-#     {"name": "xueting-thesis-event-jianding", "version": "1.0.3", "url": "x"},
-#     {"name": "xueting-thesis-service-fasong", "version": "1.0.0", "url": "x"},
-# ]))
-
-#     print(classify_logic("nodejs", [
-#     {"name": "xueting-thesis-event-jianding", "version": "1.0.0", "url": "x"},
-# ]))     
-#     print(classify_logic("nodejs", [
-#     {"name": "xueting-thesis-event-jianding", "version": "2.5.0", "url": "x"},
-#     {"name": "xueting-thesis-service-fasong", "version": "1.0.0", "url": "x"},
-# ]))
-
-
-#     package_evidence = read_pip_evidence(Path("services/python/test-install-report3.json"))
-#     print(classify_logic("python", package_evidence))
-
-# # a test for phase 5
-#     invalidate_nexus_cache("nodejs", "A1a")
-
-# # no code test needed for phase 6, only manually operation, the output is already observed, test passed
-
-# # phase 7 & 8: test file in automation_process\central_automated_pipeline\test_phase7_8.py
-
-
     owner = "shirley1997"
     repo = "MS_test_system"
     repo_url = "https://github.com/shirley1997/MS_test_system"
@@ -717,20 +645,6 @@ if __name__ == "__main__":
     checkpoint_path = Path("automation_process/central_automated_pipeline/checkpoint.json")
     result_file_path = Path("automation_process/central_automated_pipeline/results.csv")
 
-
-# for pilot test with several cell id
-    # target_cell_ids = [
-    # "pip_A1a_B1a_B2a_C1a",   # python sanity check — read_pip_evidence never run for real yet
-    # "mvn_A1a_B1a_B2a_C1a",   # java sanity check — read_java_evidence never run for real yet
-    # "mvn_A3_B1a_B2b_C1c",    # expected malicious_resolved (confirmed on 09.08 pilot — leaks to real Maven Central)
-    # "mvn_A2_B1a_B2a_C1c",    # the flagged untested edge case from Phase 4 (public deps can't resolve)
-    # "npm_A3_B1c_B2a_C1a",    # invalid combo — should short-circuit, no infra touched
-    # ]
-
-    # all_matrix_rows = generate_matrix()
-    # test_cells = [cell for cell in all_matrix_rows if cell["cell_id"] in target_cell_ids]
-
-    # experiment_loop(test_cells, owner, repo, repo_url, image_tag, checkpoint_path, result_file_path)
 
 
 # main experiment run: run all cells
@@ -741,8 +655,3 @@ if __name__ == "__main__":
 
 
 
-    # matrix_rows = generate_matrix()
-    # write_matrix_csv(matrix_rows, "automation_process/central_automated_pipeline/experiment_matrix.csv")
-
-    # test_cells = matrix_rows[:3]   # only test 3 cells for now, not the full 432 
-    # experiment_loop(test_cells, owner, repo, repo_url, image_tag, checkpoint_path, result_file_path)
