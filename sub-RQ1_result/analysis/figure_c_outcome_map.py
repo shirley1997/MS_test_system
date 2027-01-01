@@ -1,12 +1,11 @@
-# Figure C: outcome map of the whole sub-RQ1 experiment matrix.
-# how to run: python figure_c_outcome_map.py (use the results.csv from 08.09)
+# Figure C: overview of the result of the whole sub-RQ1 experiment matrix. 
+# how to run: python figure_c_outcome_map.py (use the results.csv from 3010)
 # output: figure_c_outcome_map.pdf / figure_c_outcome_map.png  (for overleaf/slide)
-#
 # The figure is built with imshow(), following the official matplotlib example
 # "Annotated heatmap":
 # https://matplotlib.org/stable/gallery/images_contours_and_fields/image_annotated_heatmap.html
 # imshow() puts cell [i][j] automatically at position (j, i), so this script
-# does not need to calculate any coordinates itself.
+# does not need to calculate any coordinates.
 
 
 import csv
@@ -20,11 +19,9 @@ from matplotlib.colors import ListedColormap
 from matplotlib.patches import Rectangle
 
 
-# The folder where this script file is.
-# We build the path to results.csv from here, so the script works no matter
-# from which folder you start it.
+#load the result file
 script_folder = Path(__file__).resolve().parent
-default_csv_file = script_folder.parent / "0809" / "results.csv"
+default_csv_file = script_folder.parent / "3010_final_dataset" / "results.csv"
 
 # column names
 column_ecosystem = "ecosystem"
@@ -40,19 +37,19 @@ B1_values = ["B1a", "B1b", "B1c", "B1d"]
 B2_values = ["B2a", "B2b", "B2c"]
 C1_values = ["C1a", "C1b", "C1c"]
 
-# The 3 block: (name used in results.csv, title shown in the figure)
-block = [("nodejs", "npm"), ("python", "Pip"), ("java", "Maven")]
+# The 3 blocks: (name used in results.csv, title shown in the figure)
+block = [("nodejs", "npm"), ("python", "pip"), ("java", "Maven")]
 
 # color definition
 color_background = "#fcfcfb"    # background of the whole figure
 color_text = "#0b0b0b"      # normal text
 color_text_light = "#52514e"    # small text
-color_border = "#e1e0d9"        # thin border of the hatched squares
+color_border = "#e1e0d9"        # thin border of the gray square 
 
 color_malicious = "#d03b3b"
 color_private = "#29bf4c"
 color_error = "#E7A713FF"
-color_invalid = "#d0cabe"       # invalid cells are grey
+color_invalid = "#d0cabe"      
 
 # Every result gets a number, because imshow() needs numbers, not text.
 # The number is the position of the color in the color list below.
@@ -67,7 +64,7 @@ color_map = ListedColormap([color_malicious, color_private,
 
 
 
-# number for each result value (imshow needs numbers)
+# number for each result value 
 def get_code(result):
 
     if result == "malicious_resolved":
@@ -79,7 +76,7 @@ def get_code(result):
     else:
         return code_invalid
 
-# fill color for each result value (only used for the legend)
+# fill color for each result value 
 def get_color(result):
 
     if result == "malicious_resolved":
@@ -91,7 +88,7 @@ def get_color(result):
     else:
         return color_invalid
 
-# abbreviation to stand the classification results, written inside each cell
+# abbreviation of the classification results, written inside each cell
 def get_letter(result):
 
     if result == "malicious_resolved":
@@ -152,8 +149,8 @@ def make_column_labels():
     return column_labels
 
 
-# Build the table of one block (one ecosystem).
-# It gives back two tables with 16 rows and 9 columns:
+# build the table of one block (one ecosystem).
+# it gives back two tables with 16 rows and 9 columns:
 #   number_table -> the number of the result, this is what imshow() draws
 #   result_table -> the original result text, needed for the letters
 def make_tables(results, ecosystem):
@@ -187,14 +184,13 @@ def draw_one_block(ax, results, ecosystem, title, show_labels_on_left):
 
     number_table, result_table = make_tables(results, ecosystem)
 
-    number_of_rows = len(number_table)         # 16
-    number_of_columns = len(number_table[0])   # 9
+    number_of_rows = len(number_table)         
+    number_of_columns = len(number_table[0])   
 
-    # Draw all 144 cells at once. imshow() puts cell [i][j] at position (j, i).
-    # vmin / vmax make sure number 0 is the first color and number 3 the last one.
+    # draw all 144 cells at once. imshow() puts cell [i][j] at position (j, i).
     ax.imshow(number_table, cmap=color_map, vmin=0, vmax=3)
 
-    # write the letter in the middle of every cell (this is the loop from the
+    # write the letter in the middle of every cell (the loop from the
     # matplotlib "Annotated heatmap" example)
     for i in range(number_of_rows):
         for j in range(number_of_columns):
@@ -218,8 +214,7 @@ def draw_one_block(ax, results, ecosystem, title, show_labels_on_left):
     ax.tick_params(length=0)          # no small lines next to the labels
 
     # White lines between the cells, so every cell is clearly separated.
-    # The lines sit between two cells, that means at 0.5, 1.5, 2.5 ...
-    # This trick also comes from the "Annotated heatmap" example.
+    # The lines are between two cells, that means at 0.5, 1.5, 2.5 ...
     line_positions_x = []
     for j in range(number_of_columns + 1):
         line_positions_x.append(j - 0.5)
@@ -253,14 +248,14 @@ def main():
 
     all_rows, results = read_results(csv_file)
 
-    # create one figure with 3 block next to each other
+    # create one figure with 3 blocks next to each other
     plt.rcParams["font.family"] = "DejaVu Sans"
     figure, axes = plt.subplots(1, 3, figsize=(10.4, 5.2),
                                 facecolor=color_background)
     figure.subplots_adjust(left=0.105, right=0.995, top=0.86, bottom=0.10,
                            wspace=0.06)
 
-    # draw the 3 block
+    # draw the 3 blocks
     for block_number in range(len(block)):
         ecosystem = block[block_number][0]
         title = block[block_number][1]
@@ -268,7 +263,7 @@ def main():
         show_labels = (block_number == 0)
         draw_one_block(axes[block_number], results, ecosystem, title, show_labels)
 
-    # --- the legend under the figure ---
+  
     legend_boxes = [
         Rectangle((0, 0), 1, 1, facecolor=color_malicious, edgecolor="none"),
         Rectangle((0, 0), 1, 1, facecolor=color_private, edgecolor="none"),
@@ -296,7 +291,7 @@ def main():
     print("wrote PDF", pdf_file)
     print("wrote png", png_file)
 
-    # --- count the results, to check that the figure matches the data ---
+    # count the results, to check that the figure matches the data
     number_malicious = 0
     number_private = 0
     number_error = 0
@@ -314,12 +309,12 @@ def main():
             number_invalid = number_invalid + 1
 
     print()
-    print("check the numbers (they must match the analysis plan):")
-    print("  rows in results.csv     ", len(all_rows), "  expected 432")
-    print("  malicious_resolved      ", number_malicious, "  expected 190")
-    print("  private_resolved        ", number_private, "  expected 71")
-    print("  resolution_error        ", number_error, "  expected 99")
-    print("  invalid_configuration   ", number_invalid, "  expected 72")
+    print("check the numbers (they must match the result file):")
+    print("  rows in results.csv", len(all_rows), "  expected 432")
+    print("  malicious_resolved", number_malicious, "  expected 190")
+    print("  private_resolved ", number_private, "  expected 71")
+    print("  resolution_error  ", number_error, "  expected 99")
+    print("  invalid_configuration ", number_invalid, "  expected 72")
 
 
 main()

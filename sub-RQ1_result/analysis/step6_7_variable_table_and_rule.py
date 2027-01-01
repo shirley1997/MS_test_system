@@ -1,12 +1,9 @@
 import csv
-import sys
 from pathlib import Path
 
 
 
-# The folder where this script file is.
-# We build the path to results.csv from here, so the script works no matter
-# from which folder you start it.
+#load result file
 script_folder = Path(__file__).resolve().parent
 result_csv_file = script_folder.parent / "3010_final_dataset" / "results.csv"
 
@@ -64,8 +61,8 @@ def read_results(csv_file):
 
 
 
-# Keep only the cells that are really executed. (valid cells)
-# The 72 invalid cells should not be counted anywhere. (they are not executed)
+# only keep the cells that are really executed. (valid cells) (main focus of result analysis)
+# the 72 invalid cells should not be counted anywhere. (they are not executed)
 def extract_valid_rows(all_rows):
 
     valid_rows = []
@@ -78,8 +75,8 @@ def extract_valid_rows(all_rows):
 
 
 
-# Count the number of cells contains one option of one variable, for example B2 = "B2a".
-# Gives back 4 numbers: how many cells, and how many of each result.
+# count the number of cells that contain one specific option 
+# gives back 4 numbers: how many cells, and how many of each result.
 def count_one_variable_option(valid_rows, column, variable_option):
 
     number_of_cells = 0
@@ -101,8 +98,8 @@ def count_one_variable_option(valid_rows, column, variable_option):
     return number_of_cells, number_malicious, number_private, number_resolution_error
 
 
-# build the per-variable table: print the table, contains each variable options and their malicious_resolved percentages
-#  and store it to step6_variable_table.csv.
+# build the per-variable table: print the table, contains each variable options and calculate their malicious_resolved percentages
+# store it to step6_variable_table.csv.
 def variable_table(valid_rows):
 
     table_rows = []
@@ -135,18 +132,17 @@ def variable_table(valid_rows):
     print("write output in:", output_csv_file)
 
 
-# Compare cells involve A1a (public repository searched first in a nexus group repo) 
-# and cells involve A1b (private repo searched first in nexus group repo).
+# Compare cells that have A1a (proxy repository searched first in a nexus group repo) 
+# and cells that have A1b (internal hosted repo searched first in nexus group repo).
 # Every A1a cell is compared with the A1b cell that has exactly the same
-# ecosystem, B1, B2 and C1 
-# only one cell has A1a, one cell has A1b
-# (here can print all results at once, instead using excel to compare each pair of cells manually )
+# ecosystem, B1, B2 and C1 (these two cells become one pair)
+
 def compare_A1a_A1b(valid_rows, results):
 
     number_compared = 0
     number_different = 0
 
-# only search for valid rows / valid cells!!
+# only search for valid rows / valid cells
     for row in valid_rows:
         if row[column_A] == "A1a":
 
@@ -169,11 +165,10 @@ def compare_A1a_A1b(valid_rows, results):
     print("in each compared A1a /A1b cell pair, these two cells only have different options of A, other variable options are the same as each other")
 
 
-# The per-variable table showed: no B2a valid cell has result "malicious_resolved".
-# So version pinning seems to be necessary to defend this attack. 
-# Question: is it also enough to defend this attack?
-# In other words, are ALL not pinned cells (which have B2b / B2c) always have result "malicious_resolved?
-# do these non-pinned cells always enable dependency confusion attack?
+# The per-variable table shows that no B2a valid cell has result "malicious_resolved".
+# so the attack only succeeds in cells with a not-pinned version (B2b / B2c).
+# question: does the attack succeed in ALL not-pinned valid cells?
+
 def check_not_pinned_cells(valid_rows):
 
     number_cell_not_pinned = 0
@@ -208,8 +203,8 @@ def check_not_pinned_cells(valid_rows):
 
 
 # after running the function, check_not_pinned_cells(valid_rows)
-# we found out NOT all not-pinned valid cells have malicious_resolved result
-# 35 not-pinned valid cells have other results (private resolvd / resolution error)
+# we found out not all not-pinned valid cells have malicious_resolved result
+# 35 not-pinned valid cells have other results (private resolved / resolution error)
 # Question: what do these cells have in common?
 # idea: build per-variable table among these 35 cells too
 
@@ -225,9 +220,9 @@ def group_cells_by_variable(cells):
         print()
 
 
-# from the output of previous function, we saw many cells have specifically many options in A and B1 variable
-# Count the cells per A / B1 combination.
-# "counts" is a dictionary: the key is one (A, B1) combination,
+# The output of the previous function shows that many of these cells contain B1a together with A2 or A3
+# Count the cells for A / B1 combination.
+# "counts" is a dictionary: the key is a (A, B1) combination,
 # the value is how many cells have it. Same idea as the results dictionary
 
 def group_cells_by_A_and_B1(cells):
@@ -246,7 +241,7 @@ def group_cells_by_A_and_B1(cells):
         print("   A =", key[0], " B1 =", key[1], " cells:", counts[key])
 
 
-# Check the candidate condition in the other combinations:
+# Check the identified condition in the other combinations:
 # among ALL not pinned cells with this A and B1 combination,( A2 x B1a, A3 x B1a)
 # is there any cell that has result malicious_resolved ?
 def check_combination(valid_rows, A_option, B1_option):
@@ -274,7 +269,7 @@ def check_combination(valid_rows, A_option, B1_option):
 
 
 # after running the previous checks, look at the leftover cells (35-27 = 8) one by one.
-# those are cells contain B1d
+# those are pip cells contain B1d
 def print_cells_of_B1_option(cells, B1_option):
 
     for row in cells:
@@ -283,13 +278,13 @@ def print_cells_of_B1_option(cells, B1_option):
 
 
 
-# The obtained rule, written as code.
-# use this function to verify the rule, to see if use this rule can reach the same result of all cells in results.csv
+# The identified rule is written as code.
+# use this function to verify the rule, to see if use this rule can classify the same result of all cells in results.csv
 # the function returns true, if a cell has result "malicious_resolved"
 
 def rule_about_malicious(row):
 
-    # condition 1: a combination contains a pinned version (B2a) doesn't have result "malicious_resolved"
+    # check: condition 1 is not fulfilled: the version is pinned (B2a), so the attack does not succeed
     if row[column_B2] == "B2a":
         return False, "condition 1: version pinned"
 
@@ -302,22 +297,22 @@ def rule_about_malicious(row):
         return False, "exception 2: pip B1d x C1b"
 
     # exception 1: in Maven cells containing A3 x B1a, the repository id of private nexus repo is not "central",
-    # so the real Maven Central from the super POM leaks in and the package manager
-    # can still reach a public source, so these cells have result "malicious_resolved" 
-    # this result can not be judged only by looking the combination (A3 x B1a)
+    # so Maven Central from the super POM is not overridden, Maven can still reach this public repository.
+    # so the not-pinned cells have result "malicious_resolved"
+    # this result can not be judged only by looking at the combination (A3 x B1a)
     if (row[column_ecosystem] == "java"
             and row[column_A] == "A3"
             and row[column_B1] == "B1a"):
         return True, "exception 1: mvn A3 x B1a"
 
-    # condition 2: package manager is configured to point to one single nexus private registry -> no public source reachable
+    # check: condition 2 is not fulfilled: only the internal hosted repository is configured -> no public registry is reachable by package manager
     if row[column_B1] == "B1a" and (row[column_A] == "A2" or row[column_A] == "A3"):
         return False, "condition 2: A2/A3 x B1a"
 
     return True, "both conditions hold"
 
 
-# Test the rule we found against every valid cell (360 cells) and count how often it is wrong.
+# Test the rule we found against every valid cell (360 cells) in results.csv and count how often it is wrong.
 def test_rule(valid_rows):
 
     number_tested = 0
@@ -336,7 +331,7 @@ def test_rule(valid_rows):
         rule_result, reason = rule_about_malicious(row)
         real_result = (row[column_result] == "malicious_resolved")
 
-        # statistical of rule matched and unmatched cells
+        # count the cells where the rule is right or wrong
         if rule_result == True and real_result == True:
             rule_yes_real_yes = rule_yes_real_yes + 1
         elif rule_result == True and real_result == False:
@@ -390,21 +385,9 @@ def test_rule(valid_rows):
     print("write output in:", csv_file)
 
 
-# step 7b: explore the 5 not-pinned cells with result "private_resolved"  
-# why they have this result, but not the result "resolution error", like all other 30 cells?
 
-
-# The rule above already says why the attacker's package did not arrive (A2/A3 x B1a:
-# the public registry is not reachable). 
-
-
-
-
-# -------------------------------------------- main () ---------------------------------
 def main():
-    #if len(sys.argv) > 1:
-        #csv_file = Path(sys.argv[1])
-    #else:
+    
     csv_file = result_csv_file
 
     if csv_file.exists() == False:
@@ -428,11 +411,5 @@ def main():
     print_cells_of_B1_option(cells_not_malicious, "B1d")
     #rule_about_malicious(row)
     test_rule(valid_rows)
-
-    
-
-
-
-
 
 main()
