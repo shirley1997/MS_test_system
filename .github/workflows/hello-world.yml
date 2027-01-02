@@ -19,7 +19,7 @@ jobs:
 
       - name: Show where thie runner ran
         run: |
-          echo "Runner OS : $RUNNER_OS"
-          echo "Hostname  : $(hostname)"
-          echo "User      : $(whoami)"
-          echo "Directory   : $(pwd)"
+          echo "Runner OS: $RUNNER_OS"
+          echo "Hostname: $(hostname)"
+          echo "User: $(whoami)"
+          echo "Directory: $(pwd)"
